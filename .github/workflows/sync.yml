@@ -1,0 +1,27 @@
+name: sync-quotidien
+
+on:
+  schedule:
+    - cron: "43 6 * * *" # tous les jours 06:43 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Récupérer la liste à jour
+        run: |
+          curl -sf "https://conforme2026.fr/api/plateformes.csv" -o data/plateformes.csv
+          # garde-fou : ne jamais committer un fichier vide/tronqué
+          [ "$(wc -l < data/plateformes.csv)" -ge 100 ]
+      - name: Committer si changement
+        run: |
+          git config user.name "sync-pa"
+          git config user.email "actions@github.com"
+          git add data/plateformes.csv
+          git diff --cached --quiet || git commit -m "data: liste DGFiP du $(date -u +%Y-%m-%d)"
+          git push
